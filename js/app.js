@@ -52,7 +52,7 @@ class LedgerApp {
    * @private
    */
   async _autoBackupToDrive() {
-    const backedUp = await window.driveBackup.autoBackupIfNeeded(this.transactions, this.categories);
+    const backedUp = await window.driveBackup.autoBackupIfNeeded(this.transactions);
     if (backedUp) {
       this._renderDriveStatus();
       this._toast('已自動備份到雲端硬碟');
@@ -662,7 +662,7 @@ class LedgerApp {
    */
   async _autoDriveBackupNow() {
     try {
-      await window.driveBackup.backup(this.transactions, this.categories);
+      await window.driveBackup.backup(this.transactions);
       this._renderDriveStatus();
       this._toast('首次備份完成');
     } catch (err) {

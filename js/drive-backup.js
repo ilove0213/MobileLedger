@@ -5,8 +5,11 @@
  *
  * 設計重點：
  * - 只要求 drive.file 權限（僅能存取此 App 自己建立的檔案，範圍最小）
- * - 檔名固定為 MobileLedger_backup.json，每次上傳直接覆蓋
+ * - 檔名固定為 MobileLedger_backup.xlsx，每次上傳直接覆蓋
  *   （不同版本的救援交給 Drive 內建的版本記錄，不必自己管理多個檔案）
+ * - 上傳內容是 Excel（人看得懂），不是 JSON——換來的代價是「無法透過
+ *   本 App 的匯入功能自動還原」，只能手動對照 Excel 內容重新輸入。
+ *   這是使用者刻意選擇的取捨，不要自作主張改回 JSON
  * - 首次連結需要使用者互動同意一次；之後每次 App 開啟時嘗試「靜默」換權杖，
  *   換到就檢查上次備份時間，超過門檻就悄悄上傳，不需使用者按按鈕
  * - 任何一步失敗（未設定 Client ID、權杖過期、離線…）都只吞掉錯誤，
@@ -20,7 +23,9 @@ class DriveBackup {
     /** @type {string} 僅存取此 App 建立的檔案，範圍最小化 */
     this.scope = 'https://www.googleapis.com/auth/drive.file';
     /** @type {string} 固定檔名，每次上傳覆蓋同一個檔案 */
-    this.fileName = 'MobileLedger_backup.json';
+    this.fileName = 'MobileLedger_backup.xlsx';
+    /** @type {string} */
+    this.mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     /** @type {number} 距上次備份超過此時間才會自動再備份一次 */
     this.backupIntervalMs = 24 * 60 * 60 * 1000;
 
@@ -180,40 +185,42 @@ class DriveBackup {
   /**
    * 立即執行一次備份上傳（找不到既有檔案就新建，找到就覆蓋內容）
    * @param {Transaction[]} transactions
-   * @param {Category[]} categories
    * @returns {Promise<void>}
    */
-  async backup(transactions, categories) {
+  async backup(transactions) {
     const token = await this._getValidToken();
-    const backupObj = window.excelExporter.buildBackupObject(transactions, categories);
-    const content = JSON.stringify(backupObj, null, 2);
+    const xlsxBlob = window.excelExporter.buildFullWorkbookBlob(transactions);
 
     const fileId = await this._findFileId(token);
     let resp;
 
     if (fileId) {
-      // 已有檔案：直接覆蓋內容
+      // 已有檔案：直接覆蓋內容（二進位內容可直接當 body 傳，fetch 支援 Blob）
       resp = await fetch(
         `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`,
         {
           method: 'PATCH',
           headers: {
             Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json'
+            'Content-Type': this.mimeType
           },
-          body: content
+          body: xlsxBlob
         }
       );
     } else {
-      // 沒有檔案：用 multipart 建立新檔（metadata + 內容）
+      // 沒有檔案：用 multipart 建立新檔（metadata + 二進位內容）
+      // xlsx 是二進位格式，不能像 JSON 那樣直接串接字串（會破壞位元組），
+      // 改用 Blob 陣列組合，交給瀏覽器做正確的位元組串接
       const boundary = 'mobileledger-backup-boundary';
-      const metadata = { name: this.fileName, mimeType: 'application/json' };
-      const body =
+      const metadata = { name: this.fileName, mimeType: this.mimeType };
+      const body = new Blob([
         `--${boundary}\r\n` +
-        `Content-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
-        `--${boundary}\r\n` +
-        `Content-Type: application/json\r\n\r\n${content}\r\n` +
-        `--${boundary}--`;
+          `Content-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+          `--${boundary}\r\n` +
+          `Content-Type: ${this.mimeType}\r\n\r\n`,
+        xlsxBlob,
+        `\r\n--${boundary}--`
+      ]);
       resp = await fetch(
         'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
         {
@@ -235,13 +242,12 @@ class DriveBackup {
    * App 啟動時呼叫：若已連結且該備份了，靜默換權杖並上傳
    * 任何失敗都吞掉不拋出，避免影響 App 正常使用；回傳是否有成功執行備份
    * @param {Transaction[]} transactions
-   * @param {Category[]} categories
    * @returns {Promise<boolean>}
    */
-  async autoBackupIfNeeded(transactions, categories) {
+  async autoBackupIfNeeded(transactions) {
     if (!this.shouldBackup()) return false;
     try {
-      await this.backup(transactions, categories);
+      await this.backup(transactions);
       return true;
     } catch (err) {
       console.warn('雲端硬碟自動備份失敗:', err);

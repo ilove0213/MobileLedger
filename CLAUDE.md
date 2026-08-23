@@ -34,15 +34,17 @@ MobileLedger/
 ```
 
 **載入順序（index.html 底部）必須是：** `db.js → export.js → drive-config.js → drive-backup.js → app.js`
-（`drive-backup.js` 用到 `window.excelExporter.buildBackupObject`，`app.js` 用到前面全部）
+（`drive-backup.js` 用到 `window.excelExporter.buildFullWorkbookBlob`，`app.js` 用到前面全部）
 
 ---
 
 ## Google 雲端硬碟自動備份（重要，改動前先懂這套機制）
 
-- **用途**：換手機/手機故障時的資料救援。使用者本來就會每天打開 App 記帳，藉此順便自動備份，不需額外動作
+- **用途**：換手機/手機故障時能有一份異地備份。使用者本來就會每天打開 App 記帳，藉此順便自動備份，不需額外動作
 - **範圍最小化**：只要求 `drive.file` scope（僅能存取此 App 自己建立的檔案）
-- **固定檔名覆蓋**：每次都上傳同一個檔案 `MobileLedger_backup.json`，不新增多個帶日期的檔案。舊版本救援交給 Google Drive 內建的版本記錄，不用自己管理保留策略
+- **固定檔名覆蓋**：每次都上傳同一個檔案 `MobileLedger_backup.xlsx`，不新增多個帶日期的檔案。舊版本救援交給 Google Drive 內建的版本記錄，不用自己管理保留策略
+- **格式是 xlsx，不是 JSON——這是使用者刻意選擇的取捨，不要自作主張改回 JSON**：好處是人看得懂、桌機直接用 Excel 開；代價是**無法透過本 App 的「導入」功能自動還原**，只能對照 Excel 內容手動重新輸入。本機「設定」頁的「導出/導入 JSON 備份」按鈕維持原本的 JSON 格式不變，兩者是分開的功能，別搞混
+- **二進位安全**：xlsx 是二進位格式，組 multipart 上傳 body 時**不能用字串相加**（會壞位元組），要用 `new Blob([文字片段, xlsxBlob, 文字片段])` 交給瀏覽器做正確的位元組串接（見 `drive-backup.js` 的 `backup()` 方法）
 - **「自動」的實際定義**：只在使用者打開 App 時檢查「距上次備份是否 ≥ 1 天」，網頁沒有能力在完全沒開啟時背景執行——這是刻意的設計，不是缺陷，不要嘗試用 Periodic Background Sync 之類的 API 硬做「真背景」，Android Chrome 支援度不可靠
 - **任何失敗都要吞掉**：`autoBackupIfNeeded()` 內部 try/catch，絕不能讓雲端備份的例外中斷記帳這個核心功能
 - **Client ID 設定**：使用者自行在 Google Cloud Console 建立 OAuth 用戶端（類型必須是「網頁應用程式」，不是「電腦」），已授權來源填 `https://ilove0213.github.io`，填入 `js/drive-config.js`。這是公開值，可以進 git

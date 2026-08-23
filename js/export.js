@@ -82,6 +82,52 @@ class ExcelExporter {
   }
 
   /**
+   * 建立 workbook（明細表 + 分類摘要表），不寫出檔案，供本機匯出與雲端上傳共用
+   * @param {Transaction[]} sortedTxs 已排序好的交易陣列
+   * @returns {any} SheetJS workbook 物件
+   * @private
+   */
+  static _buildWorkbook(sortedTxs) {
+    const wb = XLSX.utils.book_new();
+
+    // ===== 明細表 =====
+    const detailRows = sortedTxs.map(tx => ({
+      '日期': tx.date,
+      '類型': tx.category,   // 使用者自訂的 5 種類型
+      '金額': Number(tx.amount),
+      '備註': tx.note || ''
+    }));
+
+    // 若無資料，仍輸出含表頭的空表
+    const wsDetail = XLSX.utils.json_to_sheet(detailRows, {
+      header: ['日期', '類型', '金額', '備註']
+    });
+    wsDetail['!cols'] = [
+      { wch: 14 },  // 日期
+      { wch: 20 },  // 類型（最長：共同汽機車(現)）
+      { wch: 12 },  // 金額
+      { wch: 30 }   // 備註
+    ];
+    XLSX.utils.book_append_sheet(wb, wsDetail, '明細');
+
+    // ===== 分類摘要表（有資料才產出） =====
+    if (sortedTxs.length > 0) {
+      const summary = ExcelExporter._buildSummary(sortedTxs);
+      const wsSummary = XLSX.utils.json_to_sheet(summary, {
+        header: ['類型', '總金額', '筆數']
+      });
+      wsSummary['!cols'] = [
+        { wch: 14 },  // 類型
+        { wch: 12 },  // 總金額
+        { wch: 8 }    // 筆數
+      ];
+      XLSX.utils.book_append_sheet(wb, wsSummary, '分類摘要');
+    }
+
+    return wb;
+  }
+
+  /**
    * 主要匯出方法
    * @param {Transaction[]} transactions - 所有交易（會在內部依年份/季度篩選）
    * @param {number} year                - 年份，例如 2026
@@ -107,50 +153,32 @@ class ExcelExporter {
       return (a.id || 0) - (b.id || 0);
     });
 
-    // 建立 workbook
-    const wb = XLSX.utils.book_new();
+    const wb = ExcelExporter._buildWorkbook(filtered);
     const sheetTitle = quarter === 'all' ? `${year}年` : `${year}Q${quarter}`;
-
-    // ===== 明細表 =====
-    const detailRows = filtered.map(tx => ({
-      '日期': tx.date,
-      '類型': tx.category,   // 使用者自訂的 5 種類型
-      '金額': Number(tx.amount),
-      '備註': tx.note || ''
-    }));
-
-    // 若無資料，仍輸出含表頭的空表
-    const wsDetail = XLSX.utils.json_to_sheet(detailRows, {
-      header: ['日期', '類型', '金額', '備註']
-    });
-    wsDetail['!cols'] = [
-      { wch: 14 },  // 日期
-      { wch: 20 },  // 類型（最長：共同汽機車(現)）
-      { wch: 12 },  // 金額
-      { wch: 30 }   // 備註
-    ];
-    XLSX.utils.book_append_sheet(wb, wsDetail, '明細');
-
-    // ===== 分類摘要表（有資料才產出） =====
-    if (filtered.length > 0) {
-      const summary = ExcelExporter._buildSummary(filtered);
-      const wsSummary = XLSX.utils.json_to_sheet(summary, {
-        header: ['類型', '分類', '總金額', '筆數']
-      });
-      wsSummary['!cols'] = [
-        { wch: 8 },   // 類型
-        { wch: 14 },  // 分類
-        { wch: 12 },  // 總金額
-        { wch: 8 }    // 筆數
-      ];
-      XLSX.utils.book_append_sheet(wb, wsSummary, '分類摘要');
-    }
 
     // 寫出檔案，瀏覽器會觸發下載
     const filename = `記帳_${sheetTitle}.xlsx`;
     XLSX.writeFile(wb, filename);
 
     return { filename, count: filtered.length };
+  }
+
+  /**
+   * 建立包含「全部交易」的 xlsx 檔案內容（不篩選年份/季度、不觸發下載），
+   * 供雲端硬碟自動備份使用
+   * @param {Transaction[]} transactions
+   * @returns {Blob}
+   */
+  static buildFullWorkbookBlob(transactions) {
+    const sorted = [...transactions].sort((a, b) => {
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      return (a.id || 0) - (b.id || 0);
+    });
+    const wb = ExcelExporter._buildWorkbook(sorted);
+    const arrayBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    return new Blob([arrayBuffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    });
   }
 
   /**
