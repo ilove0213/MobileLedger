@@ -52,11 +52,23 @@ class LedgerApp {
    * @private
    */
   async _autoBackupToDrive() {
-    const backedUp = await window.driveBackup.autoBackupIfNeeded(this.transactions);
+    const backedUp = await window.driveBackup.backupIfLinked(this.transactions);
     if (backedUp) {
       this._renderDriveStatus();
       this._toast('已自動備份到雲端硬碟');
     }
+  }
+
+  /**
+   * 交易資料異動後呼叫：若已連結雲端硬碟就立即背景同步一次
+   * 不 await、不跳 toast（異動很頻繁，逐筆跳提示會太吵），
+   * 只在成功時更新設定頁的「上次備份時間」顯示
+   * @private
+   */
+  _backupToDriveSilently() {
+    window.driveBackup.backupIfLinked(this.transactions).then(backedUp => {
+      if (backedUp) this._renderDriveStatus();
+    });
   }
 
   /**
@@ -413,6 +425,7 @@ class LedgerApp {
         date, type, amount, category, note, createdAt: Date.now()
       });
       await this._reloadData();
+      this._backupToDriveSilently();
       // 清空金額與備註，保留日期/類型/分類，連續新增方便
       document.getElementById('t-amount').value = '';
       document.getElementById('t-note').value = '';
@@ -478,6 +491,7 @@ class LedgerApp {
         ...original, id, date, type, amount, category, note
       });
       await this._reloadData();
+      this._backupToDriveSilently();
       this._closeModal('edit-modal');
       this._renderMonthFilter();
       this._renderTransactionList();
@@ -499,6 +513,7 @@ class LedgerApp {
     try {
       await window.ledgerDB.deleteTransaction(id);
       await this._reloadData();
+      this._backupToDriveSilently();
       this._closeModal('edit-modal');
       this._renderMonthFilter();
       this._renderTransactionList();
@@ -598,6 +613,7 @@ class LedgerApp {
     try {
       const result = await window.excelExporter.importFromJSON(file);
       await this._reloadData();
+      this._backupToDriveSilently();
       this._renderCategorySettings();
       this._renderMonthFilter();
       this._renderTransactionList();
@@ -699,6 +715,7 @@ class LedgerApp {
     try {
       await window.ledgerDB.clearAllTransactions();
       await this._reloadData();
+      this._backupToDriveSilently();
       this._renderMonthFilter();
       this._renderTransactionList();
       this._toast('已清除所有交易');

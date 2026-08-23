@@ -10,8 +10,9 @@
  * - 上傳內容是 Excel（人看得懂），不是 JSON——換來的代價是「無法透過
  *   本 App 的匯入功能自動還原」，只能手動對照 Excel 內容重新輸入。
  *   這是使用者刻意選擇的取捨，不要自作主張改回 JSON
- * - 首次連結需要使用者互動同意一次；之後每次 App 開啟時嘗試「靜默」換權杖，
- *   換到就檢查上次備份時間，超過門檻就悄悄上傳，不需使用者按按鈕
+ * - 首次連結需要使用者互動同意一次；之後每次「新增/編輯/刪除交易」以及
+ *   每次 App 開啟時，都會嘗試「靜默」換權杖並立刻上傳一次，確保雲端硬碟
+ *   裡的內容盡量跟本機同步，不需使用者按按鈕、也不特別節流
  * - 任何一步失敗（未設定 Client ID、權杖過期、離線…）都只吞掉錯誤，
  *   絕不能讓自動備份的例外中斷 App 本身的記帳功能
  */
@@ -26,8 +27,6 @@ class DriveBackup {
     this.fileName = 'MobileLedger_backup.xlsx';
     /** @type {string} */
     this.mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-    /** @type {number} 距上次備份超過此時間才會自動再備份一次 */
-    this.backupIntervalMs = 24 * 60 * 60 * 1000;
 
     /** @type {any} google.accounts.oauth2 的 token client 實例 */
     this.tokenClient = null;
@@ -157,15 +156,6 @@ class DriveBackup {
   }
 
   /**
-   * 依「距上次備份是否超過門檻」判斷現在該不該自動備份
-   * @returns {boolean}
-   */
-  shouldBackup() {
-    return this.isConfigured && this.isLinked &&
-      (Date.now() - this.lastBackupAt) >= this.backupIntervalMs;
-  }
-
-  /**
    * 在雲端硬碟尋找備份檔案的 id（找不到回傳 null）
    * @param {string} token
    * @returns {Promise<string|null>}
@@ -239,18 +229,19 @@ class DriveBackup {
   }
 
   /**
-   * App 啟動時呼叫：若已連結且該備份了，靜默換權杖並上傳
+   * 若已連結雲端硬碟，靜默換權杖並立即上傳一次；未連結則直接跳過
    * 任何失敗都吞掉不拋出，避免影響 App 正常使用；回傳是否有成功執行備份
+   * 呼叫時機：App 啟動時、以及每次新增/編輯/刪除交易之後
    * @param {Transaction[]} transactions
    * @returns {Promise<boolean>}
    */
-  async autoBackupIfNeeded(transactions) {
-    if (!this.shouldBackup()) return false;
+  async backupIfLinked(transactions) {
+    if (!this.isConfigured || !this.isLinked) return false;
     try {
       await this.backup(transactions);
       return true;
     } catch (err) {
-      console.warn('雲端硬碟自動備份失敗:', err);
+      console.warn('雲端硬碟備份失敗:', err);
       return false;
     }
   }

@@ -45,8 +45,9 @@ MobileLedger/
 - **固定檔名覆蓋**：每次都上傳同一個檔案 `MobileLedger_backup.xlsx`，不新增多個帶日期的檔案。舊版本救援交給 Google Drive 內建的版本記錄，不用自己管理保留策略
 - **格式是 xlsx，不是 JSON——這是使用者刻意選擇的取捨，不要自作主張改回 JSON**：好處是人看得懂、桌機直接用 Excel 開；代價是**無法透過本 App 的「導入」功能自動還原**，只能對照 Excel 內容手動重新輸入。本機「設定」頁的「導出/導入 JSON 備份」按鈕維持原本的 JSON 格式不變，兩者是分開的功能，別搞混
 - **二進位安全**：xlsx 是二進位格式，組 multipart 上傳 body 時**不能用字串相加**（會壞位元組），要用 `new Blob([文字片段, xlsxBlob, 文字片段])` 交給瀏覽器做正確的位元組串接（見 `drive-backup.js` 的 `backup()` 方法）
-- **「自動」的實際定義**：只在使用者打開 App 時檢查「距上次備份是否 ≥ 1 天」，網頁沒有能力在完全沒開啟時背景執行——這是刻意的設計，不是缺陷，不要嘗試用 Periodic Background Sync 之類的 API 硬做「真背景」，Android Chrome 支援度不可靠
-- **任何失敗都要吞掉**：`autoBackupIfNeeded()` 內部 try/catch，絕不能讓雲端備份的例外中斷記帳這個核心功能
+- **觸發時機**：App 啟動時，以及每次新增/編輯/刪除交易、清除全部、匯入 JSON 備份之後，都會呼叫 `backupIfLinked()` 立即同步一次——**沒有節流/門檻**，只要已連結就每次異動都上傳。曾經做過「距上次備份 ≥ 1 天才觸發」的節流，後來拿掉了：使用者反映一天內記多筆帳時，只有第一筆會被備份到，後面的要等隔天才會補上，不符預期
+- **「自動」的實際定義**：網頁沒有能力在完全沒開啟時背景執行，靠的是「使用者操作 App 的當下順便觸發」，不是真正的背景排程——這是刻意的設計，不要嘗試用 Periodic Background Sync 之類的 API 硬做「真背景」，Android Chrome 支援度不可靠
+- **任何失敗都要吞掉**：`backupIfLinked()` 內部 try/catch，絕不能讓雲端備份的例外中斷記帳這個核心功能。異動觸發的同步（`app.js` 的 `_backupToDriveSilently()`）刻意不 await、不跳 toast——記帳異動很頻繁，逐筆跳提示會太吵，只有 App 啟動時的那次觸發才跳 toast
 - **Client ID 設定**：使用者自行在 Google Cloud Console 建立 OAuth 用戶端（類型必須是「網頁應用程式」，不是「電腦」），已授權來源填 `https://ilove0213.github.io`，填入 `js/drive-config.js`。這是公開值，可以進 git
 
 ---
