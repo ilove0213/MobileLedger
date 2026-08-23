@@ -59,6 +59,20 @@ class DriveBackup {
     localStorage.setItem('driveLastBackupAt', String(ts));
   }
 
+  /** @returns {string} 最近一次失敗的錯誤訊息，從未失敗過為空字串 */
+  get lastError() {
+    return localStorage.getItem('driveLastError') || '';
+  }
+
+  /** @param {string} msg */
+  set lastError(msg) {
+    if (msg) {
+      localStorage.setItem('driveLastError', msg);
+    } else {
+      localStorage.removeItem('driveLastError');
+    }
+  }
+
   /**
    * 載入 Google Identity Services script（只會真正載入一次）
    * @returns {Promise<void>}
@@ -239,9 +253,11 @@ class DriveBackup {
     if (!this.isConfigured || !this.isLinked) return false;
     try {
       await this.backup(transactions);
+      this.lastError = ''; // 成功了就清掉舊的失敗記錄，避免使用者看到過期的錯誤訊息
       return true;
     } catch (err) {
       console.warn('雲端硬碟備份失敗:', err);
+      this.lastError = err.message || String(err);
       return false;
     }
   }

@@ -61,13 +61,13 @@ class LedgerApp {
 
   /**
    * 交易資料異動後呼叫：若已連結雲端硬碟就立即背景同步一次
-   * 不 await、不跳 toast（異動很頻繁，逐筆跳提示會太吵），
-   * 只在成功時更新設定頁的「上次備份時間」顯示
+   * 不 await、不跳 toast（異動很頻繁，逐筆跳提示會太吵）；
+   * 不論成功或失敗都重新渲染設定頁狀態，失敗原因會顯示在那裡供排查
    * @private
    */
   _backupToDriveSilently() {
-    window.driveBackup.backupIfLinked(this.transactions).then(backedUp => {
-      if (backedUp) this._renderDriveStatus();
+    window.driveBackup.backupIfLinked(this.transactions).then(() => {
+      this._renderDriveStatus();
     });
   }
 
@@ -644,9 +644,11 @@ class LedgerApp {
 
     if (window.driveBackup.isLinked) {
       const last = window.driveBackup.lastBackupAt;
-      hint.textContent = last
+      const statusLine = last
         ? `已連結，上次備份：${new Date(last).toLocaleString('zh-TW')}`
         : '已連結，尚未執行過備份';
+      const err = window.driveBackup.lastError;
+      hint.textContent = err ? `${statusLine}\n⚠ 最近一次同步失敗：${err}` : statusLine;
       linkBtn.style.display = 'none';
       unlinkBtn.style.display = '';
     } else {
