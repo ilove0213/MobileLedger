@@ -14,7 +14,7 @@
  * @property {number} [id]        - 主鍵，IndexedDB 自動產生
  * @property {string} date        - ISO 日期 (YYYY-MM-DD)
  * @property {'支出'|'收入'|'轉帳'} type
- * @property {number} amount      - 金額（一律正數，正負由 type 表達）
+ * @property {number} amount      - 金額（正數=支出，負數=退款/沖銷；不可為 0）
  * @property {string} category    - 分類名稱
  * @property {string} note        - 備註，可為空字串
  * @property {number} createdAt   - 建立時間 timestamp（ms）

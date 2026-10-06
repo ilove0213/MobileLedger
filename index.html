@@ -35,7 +35,10 @@
 
           <div class="field">
             <label for="t-amount">金額</label>
-            <input type="number" id="t-amount" inputmode="decimal" min="0" step="any" placeholder="0" required>
+            <div class="amount-row">
+              <button type="button" class="btn btn-secondary btn-sign" data-target="t-amount" aria-label="切換正負號">±</button>
+              <input type="text" id="t-amount" inputmode="decimal" autocomplete="off" placeholder="0" required>
+            </div>
           </div>
 
           <div class="field">
@@ -152,7 +155,10 @@
         <input type="hidden" id="e-type" value="支出">
         <div class="field">
           <label for="e-amount">金額</label>
-          <input type="number" id="e-amount" inputmode="decimal" min="0" step="any" required>
+          <div class="amount-row">
+            <button type="button" class="btn btn-secondary btn-sign" data-target="e-amount" aria-label="切換正負號">±</button>
+            <input type="text" id="e-amount" inputmode="decimal" autocomplete="off" required>
+          </div>
         </div>
         <div class="field">
           <label for="e-category">類型</label>

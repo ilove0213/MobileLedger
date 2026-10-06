@@ -172,6 +172,16 @@ class LedgerApp {
     // --- 設定頁：清除所有資料 ---
     document.getElementById('btn-clear-all').addEventListener('click', () => this._handleClearAll());
 
+    // --- 金額欄：± 切換正負號 ---
+    document.querySelectorAll('.btn-sign').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const input = /** @type {HTMLInputElement} */ (document.getElementById(btn.dataset.target));
+        const v = input.value.trim();
+        input.value = v.startsWith('-') ? v.slice(1) : (v === '' ? '-' : '-' + v);
+        input.focus();
+      });
+    });
+
     // --- 設定頁：雲端硬碟 ---
     document.getElementById('btn-drive-link').addEventListener('click', () => this._handleDriveLink());
     document.getElementById('btn-drive-unlink').addEventListener('click', () => this._handleDriveUnlink());
@@ -360,13 +370,14 @@ class LedgerApp {
       const dayIncome = items.filter(t => t.type === '收入').reduce((s, t) => s + Number(t.amount), 0);
       const dayExpense = items.filter(t => t.type === '支出').reduce((s, t) => s + Number(t.amount), 0);
       const daySummary = [];
-      if (dayIncome > 0) daySummary.push(`收 ${dayIncome.toLocaleString('zh-TW')}`);
-      if (dayExpense > 0) daySummary.push(`支 ${dayExpense.toLocaleString('zh-TW')}`);
+      if (dayIncome !== 0) daySummary.push(`收 ${dayIncome.toLocaleString('zh-TW')}`);
+      if (dayExpense !== 0) daySummary.push(`支 ${dayExpense.toLocaleString('zh-TW')}`);
 
       const itemsHtml = items.map(tx => {
-        const typeClass = tx.type === '支出' ? 'expense' : tx.type === '收入' ? 'income' : 'transfer';
-        const sign = tx.type === '支出' ? '-' : tx.type === '收入' ? '+' : '';
-        const amount = Number(tx.amount).toLocaleString('zh-TW');
+        const isRefund = Number(tx.amount) < 0; // 金額為負 = 退款/沖銷，顯示成綠色 +
+        const typeClass = isRefund ? 'income' : tx.type === '支出' ? 'expense' : tx.type === '收入' ? 'income' : 'transfer';
+        const sign = isRefund ? '+' : tx.type === '支出' ? '-' : tx.type === '收入' ? '+' : '';
+        const amount = Math.abs(Number(tx.amount)).toLocaleString('zh-TW');
         return `
           <div class="tx-item" data-id="${tx.id}">
             <div class="tx-info">
@@ -415,7 +426,7 @@ class LedgerApp {
     const category = /** @type {HTMLSelectElement} */ (document.getElementById('t-category')).value;
     const note = /** @type {HTMLInputElement} */ (document.getElementById('t-note')).value.trim();
 
-    if (!date || !type || !category || !(amount > 0)) {
+    if (!date || !type || !category || !Number.isFinite(amount) || amount === 0) {
       this._toast('請完整填寫日期、金額與分類');
       return;
     }
@@ -475,7 +486,7 @@ class LedgerApp {
     const category = /** @type {HTMLSelectElement} */ (document.getElementById('e-category')).value;
     const note = /** @type {HTMLInputElement} */ (document.getElementById('e-note')).value.trim();
 
-    if (!date || !type || !category || !(amount > 0)) {
+    if (!date || !type || !category || !Number.isFinite(amount) || amount === 0) {
       this._toast('請完整填寫');
       return;
     }
