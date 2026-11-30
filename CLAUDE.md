@@ -67,6 +67,7 @@ MobileLedger/
 - 新增/編輯/刪除交易，分類管理（僅「支出」一種 type，`type` 欄位保留是為了未來可能擴充收入/轉帳）
 - 月份篩選、分類摘要
 - Excel 匯出（依年/季篩選，SheetJS）
+- Excel「明細」與「分類摘要」工作表的分類欄名統一為「分類」；手動匯出與雲端 xlsx 備份共用 `_buildWorkbook()`，須同步套用。
 - **JSON 完整備份匯出/匯入**（本機手動，`export.js` 的 `exportToJSON` / `importFromJSON`）
 - **Google 雲端硬碟自動備份**（見上方專節）
 - PWA 離線支援、可加到主畫面

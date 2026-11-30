@@ -4,7 +4,7 @@
  *
  * 匯出檔內含兩張工作表：
  *  1. 「明細」：依日期排序的全部交易
- *  2. 「分類摘要」：依類型+分類彙總總金額與筆數
+ *  2. 「分類摘要」：依分類彙總總金額與筆數
  */
 
 class ExcelExporter {
@@ -93,18 +93,18 @@ class ExcelExporter {
     // ===== 明細表 =====
     const detailRows = sortedTxs.map(tx => ({
       '日期': tx.date,
-      '類型': tx.category,   // 使用者自訂的 5 種類型
+      '分類': tx.category,
       '金額': Number(tx.amount),
       '備註': tx.note || ''
     }));
 
     // 若無資料，仍輸出含表頭的空表
     const wsDetail = XLSX.utils.json_to_sheet(detailRows, {
-      header: ['日期', '類型', '金額', '備註']
+      header: ['日期', '分類', '金額', '備註']
     });
     wsDetail['!cols'] = [
       { wch: 14 },  // 日期
-      { wch: 20 },  // 類型（最長：共同汽機車(現)）
+      { wch: 20 },  // 分類（最長：共同汽機車(現)）
       { wch: 12 },  // 金額
       { wch: 30 }   // 備註
     ];
@@ -114,10 +114,10 @@ class ExcelExporter {
     if (sortedTxs.length > 0) {
       const summary = ExcelExporter._buildSummary(sortedTxs);
       const wsSummary = XLSX.utils.json_to_sheet(summary, {
-        header: ['類型', '總金額', '筆數']
+        header: ['分類', '總金額', '筆數']
       });
       wsSummary['!cols'] = [
-        { wch: 14 },  // 類型
+        { wch: 14 },  // 分類
         { wch: 12 },  // 總金額
         { wch: 8 }    // 筆數
       ];
@@ -183,9 +183,9 @@ class ExcelExporter {
 
   /**
    * 建立分類摘要
-   * 依「類型 + 分類」分組加總；類型升冪，類型內依金額遞減
+   * 依分類分組加總，按總金額遞減排序
    * @param {Transaction[]} txs
-   * @returns {{類型:string, 分類:string, 總金額:number, 筆數:number}[]}
+   * @returns {{分類:string, 總金額:number, 筆數:number}[]}
    * @private
    */
   static _buildSummary(txs) {
@@ -203,7 +203,7 @@ class ExcelExporter {
     return [...groupMap.values()]
       .sort((a, b) => b.total - a.total)
       .map(r => ({
-        '類型': r.category,
+        '分類': r.category,
         '總金額': r.total,
         '筆數': r.count
       }));
